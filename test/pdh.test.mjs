@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const cli = fileURLToPath(new URL('../bin/pdh.mjs', import.meta.url));
-const target = '.agent/skill/project-development-handbook';
+const skillRoot = '.agents/skill';
 
 function workspace(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'pdh-'));
@@ -55,10 +55,12 @@ for (const { choices, project, language, framework, architecture } of branches) 
     }[framework];
     assert.ok(result.stdout.includes(`\nArchitecture\n${architectureMenu}\n> `));
 
+    const target = join(skillRoot, `development-handbook-${project}`);
+    assert.ok(result.stdout.includes(`Installed ${join(target, 'SKILL.md')}\n`));
     const output = join(cwd, target);
     assert.deepEqual(readdirSync(output).sort(), ['SKILL.md', 'references']);
     const index = readFileSync(join(output, 'SKILL.md'), 'utf8');
-    assert.match(index, /^---\nname: project-development-handbook\ndescription: .+\n---/);
+    assert.match(index, new RegExp(`^---\nname: development-handbook-${project}\ndescription: .+\n---`));
     const languagePath = `${project}/${language}`;
     const frameworkPath = `${languagePath}/${framework}`;
     const expected = [
@@ -90,7 +92,7 @@ test('rejects Python in the frontend language menu and prompts again', (t) => {
   const result = run(cwd, '2\n3\n1\n1\n1\n');
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Choose 1–2/);
-  assert.ok(existsSync(join(cwd, target, 'references/javascript.md')));
+  assert.ok(existsSync(join(cwd, skillRoot, 'development-handbook-frontend', 'references/javascript.md')));
 });
 
 test('leaves the project unchanged when input closes before selection is complete', (t) => {
@@ -101,23 +103,57 @@ test('leaves the project unchanged when input closes before selection is complet
   assert.deepEqual(readdirSync(cwd), []);
 });
 
-test('does not overwrite an existing handbook', (t) => {
+test('installs frontend and backend handbooks side by side', (t) => {
   const cwd = workspace(t);
-  const output = join(cwd, target);
-  mkdirSync(output, { recursive: true });
-  writeFileSync(join(output, 'SKILL.md'), 'Local changes\n');
-
-  const result = run(cwd);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /already exists/);
-  assert.deepEqual(readdirSync(output), ['SKILL.md']);
-  assert.equal(readFileSync(join(output, 'SKILL.md'), 'utf8'), 'Local changes\n');
+  const backend = run(cwd, '1\n3\n2\n1\n');
+  assert.equal(backend.status, 0, backend.stderr);
+  const frontend = run(cwd, '2\n2\n1\n1\n');
+  assert.equal(frontend.status, 0, frontend.stderr);
+  assert.deepEqual(readdirSync(join(cwd, skillRoot)).sort(), ['development-handbook-backend', 'development-handbook-frontend']);
+  assert.ok(existsSync(join(cwd, skillRoot, 'development-handbook-backend', 'references/vertical-slice-modular.md')));
+  assert.ok(existsSync(join(cwd, skillRoot, 'development-handbook-frontend', 'references/feature-based.md')));
 });
+
+test('replaces only the selected handbook after confirmation', (t) => {
+  const cwd = workspace(t);
+  const backend = join(cwd, skillRoot, 'development-handbook-backend');
+  const frontend = join(cwd, skillRoot, 'development-handbook-frontend', 'SKILL.md');
+  const initial = run(cwd, '1\n3\n2\n1\n');
+  assert.equal(initial.status, 0, initial.stderr);
+  mkdirSync(join(frontend, '..'), { recursive: true });
+  writeFileSync(frontend, 'Frontend edits\n');
+  writeFileSync(join(backend, 'SKILL.md'), 'Backend edits\n');
+
+  const result = run(cwd, '1\n2\n1\n1\nyes\n');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Replace .*development-handbook-backend.*\[y\/N\]/);
+  assert.deepEqual(readdirSync(join(backend, 'references')).sort(), ['backend.md', 'layered.md', 'python.md']);
+  assert.match(readFileSync(join(backend, 'SKILL.md'), 'utf8'), /references\/layered\.md/);
+  assert.equal(readFileSync(frontend, 'utf8'), 'Frontend edits\n');
+  assert.deepEqual(readdirSync(join(cwd, skillRoot)).sort(), ['development-handbook-backend', 'development-handbook-frontend']);
+});
+
+for (const [label, answer] of [['declined', 'n\n'], ['blank', '\n'], ['input closed', '']]) {
+  test(`keeps the installed handbook when confirmation is ${label}`, (t) => {
+    const cwd = workspace(t);
+    const target = join(skillRoot, 'development-handbook-backend');
+    const output = join(cwd, target);
+    mkdirSync(output, { recursive: true });
+    writeFileSync(join(output, 'SKILL.md'), 'Local changes\n');
+
+    const result = run(cwd, `1\n2\n1\n1\n${answer}`);
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stdout.includes(`Replace ${target}`));
+    assert.match(result.stderr, /No files overwritten\./);
+    assert.deepEqual(readdirSync(output), ['SKILL.md']);
+    assert.equal(readFileSync(join(output, 'SKILL.md'), 'utf8'), 'Local changes\n');
+  });
+}
 
 test('does not write through a symlinked destination parent', (t) => {
   const cwd = workspace(t);
   const outside = workspace(t);
-  symlinkSync(outside, join(cwd, '.agent'), 'junction');
+  symlinkSync(outside, join(cwd, '.agents'), 'junction');
 
   const result = run(cwd, '1\n1\n1\n1\n');
   assert.notEqual(result.status, 0);
@@ -125,10 +161,28 @@ test('does not write through a symlinked destination parent', (t) => {
   assert.deepEqual(readdirSync(outside), []);
 });
 
+test('does not replace a symlinked handbook', (t) => {
+  const cwd = workspace(t);
+  const outside = workspace(t);
+  const root = join(cwd, skillRoot);
+  const target = join(root, 'development-handbook-backend');
+  mkdirSync(root, { recursive: true });
+  symlinkSync(outside, target, 'junction');
+  writeFileSync(join(outside, 'SKILL.md'), 'External handbook\n');
+
+  const result = run(cwd, '1\n2\n1\n1\ny\n');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /not a regular directory/);
+  assert.doesNotMatch(result.stdout, /Replace /);
+  assert.deepEqual(readdirSync(root), ['development-handbook-backend']);
+  assert.equal(readFileSync(join(target, 'SKILL.md'), 'utf8'), 'External handbook\n');
+});
+
 test('shows help without prompting or writing files', (t) => {
   const cwd = workspace(t);
   const result = run(cwd, '', '--help');
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^Usage: node .*project-development-handbook\/bin\/pdh\.mjs$/m);
+  assert.ok(result.stdout.includes(join(skillRoot, 'development-handbook-<project-type>')));
   assert.deepEqual(readdirSync(cwd), []);
 });

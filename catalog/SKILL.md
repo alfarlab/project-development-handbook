@@ -1,5 +1,5 @@
 ---
-name: project-development-handbook
+name: {skillName}
 description: Project-specific file placement, dependency boundaries, and coding standards. Use when creating, changing, or reviewing project code.
 ---
 
