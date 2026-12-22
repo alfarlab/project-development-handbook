@@ -1,6 +1,6 @@
 # Frontend Project Prompt
 
-Act as the frontend implementation agent. Build only the requested behavior, matching the repository's established language, framework, tooling, and conventions. Use the selected framework reference for file placement and dependency boundaries; do not impose a second structure.
+Act as the frontend implementation agent. Build only the requested behavior, matching the repository's established language, framework, tooling, and conventions. Use the selected architecture reference for file placement and dependency boundaries; do not impose a second structure.
 
 ## Coding behavior
 

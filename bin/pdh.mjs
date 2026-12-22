@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline';
@@ -7,10 +7,30 @@ import { createInterface } from 'node:readline';
 const destination = ['.agent', 'skill', 'project-development-handbook'];
 const target = join(...destination);
 const catalog = new URL('../catalog/', import.meta.url);
-const projects = { frontend: 'Frontend', backend: 'Backend' };
-const frameworks = { react: 'React' };
-const architectures = { layered: 'Layered', modular: 'Modular' };
-const languages = { typescript: 'TypeScript', javascript: 'JavaScript' };
+const levels = [
+  { title: 'Project type', file: 'project', label: 'Project practices' },
+  { title: 'Language', file: 'language', label: 'Language standards' },
+  { title: 'Framework', file: 'framework', label: 'Framework', optional: true },
+  { title: 'Architecture', file: 'architecture', label: 'Architecture' },
+];
+const labels = {
+  typescript: 'TypeScript',
+  javascript: 'JavaScript',
+  agnostic: 'Framework-agnostic',
+  'feature-based': 'Feature-Based',
+  'vertical-slice-modular': 'Vertical-Slice Modular',
+};
+
+function choicesIn(folder) {
+  const names = readdirSync(folder, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map(entry => entry.name)
+    .sort();
+  return Object.fromEntries(names.map(name => [name,
+    Object.hasOwn(labels, name) ? labels[name] : name.replace(/(^|-)([a-z])/g, (_, separator, char) =>
+      `${separator ? ' ' : ''}${char.toUpperCase()}`),
+  ]));
+}
 
 async function choose(lines, title, choices) {
   const entries = Object.entries(choices);
@@ -36,18 +56,12 @@ function checkDestination() {
   }
 }
 
-function install(project, guideType, guide, language) {
-  const guideDirectory = project === 'frontend' ? 'framework' : 'architecture/backend';
-  const references = [
-    [project, `project/${project}.md`],
-    [guide, `${guideDirectory}/${guide}.md`],
-    [language, `language/${language}.md`],
-  ].map(([name, path]) => [`${name}.md`, readFileSync(new URL(path, catalog))]);
-  const index = readFileSync(new URL('SKILL.md', catalog), 'utf8')
-    .replace('{project}', project)
-    .replace('{guideType}', guideType)
-    .replace('{guide}', guide)
-    .replace('{language}', language);
+function install(selection) {
+  const references = selection.map(({ name, source, label }) => ({
+    name, label, content: readFileSync(source),
+  }));
+  const links = references.map(({ name, label }) => `- [${label}](references/${name})`).join('\n');
+  const index = readFileSync(new URL('SKILL.md', catalog), 'utf8').replace('{references}', () => links);
 
   checkDestination();
   mkdirSync(join(...destination.slice(0, -1)), { recursive: true });
@@ -55,7 +69,7 @@ function install(project, guideType, guide, language) {
   try {
     const folder = join(target, 'references');
     mkdirSync(folder);
-    for (const [name, content] of references) {
+    for (const { name, content } of references) {
       writeFileSync(join(folder, name), content, { flag: 'wx' });
     }
     writeFileSync(join(target, 'SKILL.md'), index, { flag: 'wx' });
@@ -67,7 +81,7 @@ function install(project, guideType, guide, language) {
 
 async function main(args) {
   if (args.length === 1 && ['-h', '--help'].includes(args[0])) {
-    console.log(`Usage: npx @alfarlab/pdh\n\nChoose a project type, then a frontend framework or backend architecture, and a language.\nInstalls a handbook in ${target} under the current directory.`);
+    console.log(`Usage: npx @alfarlab/pdh\n\nChoose a project type, language, framework, and architecture, in that order.\nInstalls a handbook in ${target} under the current directory.`);
     return;
   }
   if (args.length) throw new Error('No arguments expected. Use --help for usage.');
@@ -75,19 +89,24 @@ async function main(args) {
 
   const input = createInterface({ input: stdin, output: stdout, crlfDelay: Infinity });
   input.on('SIGINT', () => input.close());
-  let project, guideType, guide, language;
+  const selection = [];
   try {
     const lines = input[Symbol.asyncIterator]();
-    project = await choose(lines, 'Project type', projects);
-    const isFrontend = project === 'frontend';
-    guideType = isFrontend ? 'Framework' : 'Architecture';
-    guide = await choose(lines, guideType, isFrontend ? frameworks : architectures);
-    language = await choose(lines, 'Language', isFrontend ? languages : { ...languages, python: 'Python' });
+    let folder = catalog;
+    for (const { title, file, label, optional } of levels) {
+      const choices = choicesIn(folder);
+      if (!Object.keys(choices).length) throw new Error(`No ${title.toLowerCase()} choices in ${folder.pathname}.`);
+      const id = await choose(lines, title, choices);
+      folder = new URL(`${encodeURIComponent(id)}/`, folder);
+      const source = new URL(`${file}.md`, folder);
+      if (optional && !lstatSync(source, { throwIfNoEntry: false })) continue;
+      selection.push({ name: `${id}.md`, source, label });
+    }
   } finally {
     input.close();
   }
 
-  install(project, guideType, guide, language);
+  install(selection);
   console.log(`Installed ${join(target, 'SKILL.md')}`);
 }
 

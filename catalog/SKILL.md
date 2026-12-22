@@ -5,8 +5,6 @@ description: Project-specific file placement, dependency boundaries, and coding 
 
 # Project Development Handbook
 
-Read the references relevant to the change:
+Read the references relevant to the change. Use the architecture guide for file placement and dependency boundaries. Follow the framework guide for framework conventions when one is included.
 
-- [Project practices](references/{project}.md): role-specific coding and verification.
-- [{guideType}](references/{guide}.md): file placement, reuse, and dependency boundaries.
-- [Language standards](references/{language}.md): coding, modules, and checks.
+{references}
