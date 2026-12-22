@@ -71,10 +71,16 @@ for (const { choices, project, language, framework, architecture } of branches) 
     assert.deepEqual(readdirSync(join(output, 'references')).sort(), expected.map(([, name]) => name).sort());
     const projectGuide = readFileSync(new URL(`../catalog/${project}/project.md`, import.meta.url), 'utf8');
     assert.ok(index.includes(projectGuide.trimEnd()));
-    assert.deepEqual([...index.matchAll(/\[[^\]]+\]\(references\/([^/)]+)\)/g)].map((match) => match[1]),
-      expected.map(([, name]) => name));
-    for (const [label, name, source] of expected) {
-      assert.ok(index.includes(`[${label}](references/${name})`));
+    const referenceSection = index.split('\n## References\n')[1];
+    assert.match(referenceSection, /\*\*MUST\*\* open and read every reference listed below before/);
+    const referenceBlocks = [...referenceSection.matchAll(/^### \[([^\]]+)\]\(references\/([^/)]+)\)\n\n((?:- .*\n)+)/gm)];
+    assert.deepEqual(referenceBlocks.map(([, label, name]) => [label, name]),
+      expected.map(([label, name]) => [label, name]));
+    for (const [, , , rules] of referenceBlocks) {
+      assert.deepEqual([...rules.matchAll(/^- \*\*(MUST|SHOULD|MAY)\*\*:/gm)].map(([, level]) => level),
+        ['MUST', 'SHOULD', 'MAY']);
+    }
+    for (const [, name, source] of expected) {
       const template = new URL(`../catalog/${source}.md`, import.meta.url);
       assert.equal(readFileSync(join(output, 'references', name), 'utf8'), readFileSync(template, 'utf8'));
     }

@@ -9,9 +9,24 @@ const skillPrefix = 'development-handbook-';
 const catalog = new URL('../catalog/', import.meta.url);
 const levels = [
   { title: 'Project type', file: 'project' },
-  { title: 'Language', file: 'language', label: 'Language standards' },
-  { title: 'Framework', file: 'framework', label: 'Framework', optional: true },
-  { title: 'Architecture', file: 'architecture', label: 'Architecture' },
+  {
+    title: 'Language', file: 'language', label: 'Language standards',
+    rules: `- **MUST**: Apply language rules to code and tests you write or review, including naming, types, and error handling.
+- **SHOULD**: Use the guide's default idioms when more than one implementation meets the requirements.
+- **MAY**: Follow existing project conventions where the guide leaves a choice open.`,
+  },
+  {
+    title: 'Framework', file: 'framework', label: 'Framework', optional: true,
+    rules: `- **MUST**: When using or reviewing framework APIs or integration points, apply the guide's rules for those features.
+- **SHOULD**: Reuse documented framework patterns and built-in features before introducing custom abstractions.
+- **MAY**: Choose among supported framework patterns where the guide does not prescribe one.`,
+  },
+  {
+    title: 'Architecture', file: 'architecture', label: 'Architecture',
+    rules: `- **MUST**: Check file placement, ownership, and dependency direction before adding, moving, or reviewing affected code.
+- **SHOULD**: Fit changes into existing modules that already own the responsibility before adding new ones.
+- **MAY**: Choose another file layout only where the guide permits it and required boundaries stay intact.`,
+  },
 ];
 const labels = {
   typescript: 'TypeScript',
@@ -90,13 +105,14 @@ function replaceHandbook(skillName, target, existing, writeHandbook) {
 
 function install(skillName, projectGuide, selection, existing) {
   const target = join(...skillRoot, skillName);
-  const references = selection.map(({ name, source, label }) => ({
-    name, label, content: readFileSync(source),
+  const references = selection.map(({ name, source, label, rules }) => ({
+    name, label, rules, content: readFileSync(source),
   }));
-  const links = references.map(({ name, label }) => `- [${label}](references/${name})`).join('\n');
+  const referenceSections = references.map(({ name, label, rules }) =>
+    `### [${label}](references/${name})\n\n${rules}`).join('\n\n');
   const index = readFileSync(new URL('SKILL.md', catalog), 'utf8')
     .replace('{skillName}', () => skillName)
-    .replace('{references}', () => links)
+    .replace('{references}', () => referenceSections)
     .replace('{projectGuide}', () => readFileSync(projectGuide, 'utf8').trimEnd());
 
   function writeHandbook(folder) {
@@ -140,7 +156,7 @@ async function main(args) {
   try {
     const lines = input[Symbol.asyncIterator]();
     let folder = catalog;
-    for (const { title, file, label, optional } of levels) {
+    for (const { title, file, label, optional, rules } of levels) {
       const choices = choicesIn(folder);
       if (!Object.keys(choices).length) throw new Error(`No ${title.toLowerCase()} choices in ${folder.pathname}.`);
       const id = await choose(lines, title, choices);
@@ -152,7 +168,7 @@ async function main(args) {
         continue;
       }
       if (optional && !lstatSync(source, { throwIfNoEntry: false })) continue;
-      selection.push({ name: `${file}-standard.md`, source, label });
+      selection.push({ name: `${file}-standard.md`, source, label, rules });
     }
     existing = checkDestination(skillName);
     if (existing) {
