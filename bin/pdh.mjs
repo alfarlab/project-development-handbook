@@ -8,7 +8,7 @@ const skillRoot = ['.agents', 'skill'];
 const skillPrefix = 'development-handbook-';
 const catalog = new URL('../catalog/', import.meta.url);
 const levels = [
-  { title: 'Project type', file: 'project', label: 'Project practices' },
+  { title: 'Project type', file: 'project' },
   { title: 'Language', file: 'language', label: 'Language standards' },
   { title: 'Framework', file: 'framework', label: 'Framework', optional: true },
   { title: 'Architecture', file: 'architecture', label: 'Architecture' },
@@ -88,7 +88,7 @@ function replaceHandbook(skillName, target, existing, writeHandbook) {
   }
 }
 
-function install(skillName, selection, existing) {
+function install(skillName, projectGuide, selection, existing) {
   const target = join(...skillRoot, skillName);
   const references = selection.map(({ name, source, label }) => ({
     name, label, content: readFileSync(source),
@@ -96,7 +96,8 @@ function install(skillName, selection, existing) {
   const links = references.map(({ name, label }) => `- [${label}](references/${name})`).join('\n');
   const index = readFileSync(new URL('SKILL.md', catalog), 'utf8')
     .replace('{skillName}', () => skillName)
-    .replace('{references}', () => links);
+    .replace('{references}', () => links)
+    .replace('{projectGuide}', () => readFileSync(projectGuide, 'utf8').trimEnd());
 
   function writeHandbook(folder) {
     const refs = join(folder, 'references');
@@ -134,6 +135,7 @@ async function main(args) {
   input.on('SIGINT', () => input.close());
   const selection = [];
   let skillName;
+  let projectGuide;
   let existing;
   try {
     const lines = input[Symbol.asyncIterator]();
@@ -142,11 +144,15 @@ async function main(args) {
       const choices = choicesIn(folder);
       if (!Object.keys(choices).length) throw new Error(`No ${title.toLowerCase()} choices in ${folder.pathname}.`);
       const id = await choose(lines, title, choices);
-      if (file === 'project') skillName = `${skillPrefix}${id}`;
       folder = new URL(`${encodeURIComponent(id)}/`, folder);
       const source = new URL(`${file}.md`, folder);
+      if (file === 'project') {
+        skillName = `${skillPrefix}${id}`;
+        projectGuide = source;
+        continue;
+      }
       if (optional && !lstatSync(source, { throwIfNoEntry: false })) continue;
-      selection.push({ name: `${id}.md`, source, label });
+      selection.push({ name: `${file}-standard.md`, source, label });
     }
     existing = checkDestination(skillName);
     if (existing) {
@@ -160,7 +166,7 @@ async function main(args) {
     input.close();
   }
 
-  console.log(`Installed ${install(skillName, selection, existing)}`);
+  console.log(`Installed ${install(skillName, projectGuide, selection, existing)}`);
 }
 
 try {

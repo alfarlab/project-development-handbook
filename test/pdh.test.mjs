@@ -64,16 +64,19 @@ for (const { choices, project, language, framework, architecture } of branches) 
     const languagePath = `${project}/${language}`;
     const frameworkPath = `${languagePath}/${framework}`;
     const expected = [
-      ['Project practices', project, `${project}/project`],
-      ['Language standards', language, `${languagePath}/language`],
-      ...(framework === 'react' ? [['Framework', 'react', `${frameworkPath}/framework`]] : []),
-      ['Architecture', architecture, `${frameworkPath}/${architecture}/architecture`],
+      ['Language standards', 'language-standard.md', `${languagePath}/language`],
+      ...(framework === 'react' ? [['Framework', 'framework-standard.md', `${frameworkPath}/framework`]] : []),
+      ['Architecture', 'architecture-standard.md', `${frameworkPath}/${architecture}/architecture`],
     ];
-    assert.deepEqual(readdirSync(join(output, 'references')).sort(), expected.map(([, name]) => `${name}.md`).sort());
+    assert.deepEqual(readdirSync(join(output, 'references')).sort(), expected.map(([, name]) => name).sort());
+    const projectGuide = readFileSync(new URL(`../catalog/${project}/project.md`, import.meta.url), 'utf8');
+    assert.ok(index.includes(projectGuide.trimEnd()));
+    assert.deepEqual([...index.matchAll(/\[[^\]]+\]\(references\/([^/)]+)\)/g)].map((match) => match[1]),
+      expected.map(([, name]) => name));
     for (const [label, name, source] of expected) {
-      assert.ok(index.includes(`[${label}](references/${name}.md)`));
+      assert.ok(index.includes(`[${label}](references/${name})`));
       const template = new URL(`../catalog/${source}.md`, import.meta.url);
-      assert.equal(readFileSync(join(output, 'references', `${name}.md`), 'utf8'), readFileSync(template, 'utf8'));
+      assert.equal(readFileSync(join(output, 'references', name), 'utf8'), readFileSync(template, 'utf8'));
     }
   });
 }
@@ -92,7 +95,9 @@ test('rejects Python in the frontend language menu and prompts again', (t) => {
   const result = run(cwd, '2\n3\n1\n1\n1\n');
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Choose 1–2/);
-  assert.ok(existsSync(join(cwd, skillRoot, 'development-handbook-frontend', 'references/javascript.md')));
+  const installed = join(cwd, skillRoot, 'development-handbook-frontend', 'references/language-standard.md');
+  const template = new URL('../catalog/frontend/javascript/language.md', import.meta.url);
+  assert.equal(readFileSync(installed, 'utf8'), readFileSync(template, 'utf8'));
 });
 
 test('leaves the project unchanged when input closes before selection is complete', (t) => {
@@ -110,8 +115,8 @@ test('installs frontend and backend handbooks side by side', (t) => {
   const frontend = run(cwd, '2\n2\n1\n1\n');
   assert.equal(frontend.status, 0, frontend.stderr);
   assert.deepEqual(readdirSync(join(cwd, skillRoot)).sort(), ['development-handbook-backend', 'development-handbook-frontend']);
-  assert.ok(existsSync(join(cwd, skillRoot, 'development-handbook-backend', 'references/vertical-slice-modular.md')));
-  assert.ok(existsSync(join(cwd, skillRoot, 'development-handbook-frontend', 'references/feature-based.md')));
+  assert.ok(existsSync(join(cwd, skillRoot, 'development-handbook-backend', 'references/architecture-standard.md')));
+  assert.ok(existsSync(join(cwd, skillRoot, 'development-handbook-frontend', 'references/architecture-standard.md')));
 });
 
 test('replaces only the selected handbook after confirmation', (t) => {
@@ -123,12 +128,15 @@ test('replaces only the selected handbook after confirmation', (t) => {
   mkdirSync(join(frontend, '..'), { recursive: true });
   writeFileSync(frontend, 'Frontend edits\n');
   writeFileSync(join(backend, 'SKILL.md'), 'Backend edits\n');
+  writeFileSync(join(backend, 'references', 'backend.md'), 'Legacy reference\n');
 
   const result = run(cwd, '1\n2\n1\n1\nyes\n');
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Replace .*development-handbook-backend.*\[y\/N\]/);
-  assert.deepEqual(readdirSync(join(backend, 'references')).sort(), ['backend.md', 'layered.md', 'python.md']);
-  assert.match(readFileSync(join(backend, 'SKILL.md'), 'utf8'), /references\/layered\.md/);
+  assert.deepEqual(readdirSync(join(backend, 'references')).sort(), ['architecture-standard.md', 'language-standard.md']);
+  const template = new URL('../catalog/backend/python/agnostic/layered/architecture.md', import.meta.url);
+  assert.equal(readFileSync(join(backend, 'references', 'architecture-standard.md'), 'utf8'), readFileSync(template, 'utf8'));
+  assert.match(readFileSync(join(backend, 'SKILL.md'), 'utf8'), /references\/architecture-standard\.md/);
   assert.equal(readFileSync(frontend, 'utf8'), 'Frontend edits\n');
   assert.deepEqual(readdirSync(join(cwd, skillRoot)).sort(), ['development-handbook-backend', 'development-handbook-frontend']);
 });
