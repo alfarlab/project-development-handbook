@@ -1,6 +1,6 @@
 # Axum Vertical-Slice Modular Architecture
 
-Organisasikan kode berdasarkan fitur, bukan berdasarkan jenis file global. Satu fitur memiliki alur request, use case, dan akses data yang dimilikinya. Mulai dari satu crate; tambahkan boundary hanya jika membantu memahami, menguji, atau mengisolasi fitur. Gunakan referensi **Project practices** untuk aturan backend umum dan **Language standards** untuk aturan Rust.
+Organize code by feature, not by global file type. A feature owns its request flow, use cases, and data access. Start with one crate; add a boundary only when it helps to understand, test, or isolate a feature. Use the project guidance in `SKILL.md` for general backend rules and the **Language standards** reference for Rust rules.
 
 ## Stage 1 — Single Crate
 
@@ -22,15 +22,15 @@ src/
         └── logic.rs
 ```
 
-- `main.rs` merangkai konfigurasi, state, dan router. `state.rs` menampung dependency bersama yang dibutuhkan Axum; aturan bisnis tetap di fitur pemiliknya.
-- Mulai fitur dengan satu file jika alurnya masih mudah diikuti. Buat `schema.rs`, `logic.rs`, atau `repo.rs` ketika pemisahan meningkatkan locality atau testability. Sekitar 300 baris adalah sinyal untuk meninjau, bukan batas wajib. Jangan buat file atau folder kosong untuk kebutuhan hipotetis.
-- Fitur lain memakai API modul pemilik, bukan handler, query, atau repository internalnya. Jangan `UPDATE` atau `DELETE` tabel milik fitur lain tanpa kontrak yang disepakati.
+- `main.rs` wires configuration, state, and the router. `state.rs` holds shared dependencies that Axum needs; business rules stay in the feature that owns them.
+- Start a feature with one file while its flow is still easy to follow. Create `schema.rs`, `logic.rs`, or `repo.rs` when splitting improves locality or testability. Around 300 lines is a signal to review, not a hard limit. Do not create empty files or folders for hypothetical needs.
+- Other features use the owning module's API, not its handlers, queries, or internal repository. Do not `UPDATE` or `DELETE` another feature's tables without an agreed contract.
 
 ## Axum boundaries
 
-Setiap fitur HTTP SHOULD punya entry point seperti `pub fn router() -> Router<AppState>` untuk dikomposisi oleh aplikasi. Jangan buat router untuk modul non-HTTP. Gunakan extractor atau middleware untuk concern HTTP yang berulang, misalnya `CurrentUser`, request ID, parsing JSON, atau pagination. Pertahankan alur use case di handler; `CurrentUser` saja tidak menentukan hak akses ke resource.
+Each HTTP feature SHOULD expose an entry point such as `pub fn router() -> Router<AppState>` for the application to compose. Do not create a router for non-HTTP modules. Use extractors or middleware for repeated HTTP concerns, such as `CurrentUser`, request IDs, JSON parsing, or pagination. Keep the use-case flow in the handler; `CurrentUser` alone does not decide access to a resource.
 
-Pada satu crate, definisikan satu `AppError` di `src/error.rs` dan implementasikan `IntoResponse` satu kali. Gunakan `thiserror` untuk error bertipe dan simpan detail kegagalan internal di sisi server:
+In a single crate, define one `AppError` in `src/error.rs` and implement `IntoResponse` once. Use `thiserror` for typed errors and keep internal failure details on the server:
 
 ```rust
 use axum::{
@@ -77,13 +77,13 @@ impl IntoResponse for AppError {
 }
 ```
 
-Isi `BadRequest` dan `Conflict` hanya dengan pesan yang aman untuk client. Tambahkan diagnosis internal melalui field terstruktur yang aman pada span terkait; jangan log error chain mentah dari database atau vendor. Setelah domain menjadi crate tersendiri, domain dengan error bermakna SHOULD mendefinisikan tipe error sendiri. Application/API layer yang mengonversi, misalnya `UserError::NotFound` menjadi `AppError::NotFound`; domain tidak mengimpor Axum atau `app` untuk menentukan status HTTP.
+Fill `BadRequest` and `Conflict` only with messages that are safe for the client. Add internal diagnostics through safe structured fields on the related span; do not log raw error chains from the database or vendors. Once a domain becomes its own crate, a domain with meaningful errors SHOULD define its own error type. The application/API layer converts it, for example `UserError::NotFound` into `AppError::NotFound`; the domain does not import Axum or `app` to choose an HTTP status.
 
-## SQLx dalam slice
+## SQLx in a slice
 
-Ikuti persistence stack yang sudah dipilih. Jika aplikasi membutuhkan akses SQL eksplisit, SQLx dan raw SQL cocok sebagai default. Simpan query di fitur atau domain pemilik data; pecah ke `repo.rs` hanya jika membantu. Untuk transaksi lintas operasi, use case pemilik operasi meneruskan transaction atau executor SQLx ke query terkait.
+Follow the persistence stack already chosen. If the application needs explicit SQL access, SQLx with raw SQL is a good default. Keep queries in the feature or domain that owns the data; split them into `repo.rs` only when it helps. For transactions across operations, the use case that owns the operation passes the SQLx transaction or executor to the related queries.
 
-Utamakan `query!` atau `query_as!` jika compile-time checking tersedia. Dokumentasikan sumber schema untuk pemeriksaan lokal dan CI: database dengan migration yang sesuai atau offline metadata SQLx.
+Prefer `query!` or `query_as!` when compile-time checking is available. Document the schema source for local and CI checks: a database with matching migrations or SQLx offline metadata.
 
 ```rust
 let user = sqlx::query_as!(
@@ -97,7 +97,7 @@ let user = sqlx::query_as!(
 
 ## Stage 2 — Cargo Workspace
 
-Pindah ke workspace jika crate boundary menyelesaikan kebutuhan nyata: isolasi domain atau dependency berat, library bersama untuk beberapa binary, atau kebutuhan ownership dan build graph. Jumlah fitur, file, atau baris bukan alasan untuk membuat crate baru.
+Move to a workspace when a crate boundary solves a real need: isolating a domain or heavy dependency, a shared library for several binaries, or ownership and build-graph needs. The number of features, files, or lines is not a reason to create a new crate.
 
 ```text
 backend/
@@ -136,19 +136,19 @@ backend/
 
 | Owner | Dependencies |
 | --- | --- |
-| `crates/app/` | Composition root; menghubungkan domain, integration, dan shared crate. Tempat wiring Axum dan mapping error HTTP. |
-| `crates/domains/*` | Memiliki use case dan aturan bisnis. MAY memakai shared crate; MUST NOT bergantung pada `app` atau `integrations/*`. Hindari detail vendor langsung. |
-| `crates/integrations/*` | Memiliki adapter vendor jika perlu dipisah. MAY bergantung pada shared crate atau pada domain yang port-nya diimplementasikan. Client generik tidak perlu mengimpor domain. |
-| `crates/shared/*` | Fasilitas lintas crate, bukan tempat aturan bisnis. Jangan bergantung pada fitur atau domain. |
+| `crates/app/` | Composition root; connects domain, integration, and shared crates. Home of Axum wiring and HTTP error mapping. |
+| `crates/domains/*` | Owns use cases and business rules. MAY use shared crates; MUST NOT depend on `app` or `integrations/*`. Avoid direct vendor details. |
+| `crates/integrations/*` | Owns vendor adapters when they need to be separate. MAY depend on shared crates or on the domain whose port it implements. Generic clients do not need to import a domain. |
+| `crates/shared/*` | Cross-crate facilities, not a home for business rules. Must not depend on features or domains. |
 
-Domain pemilik kebutuhan mendefinisikan trait kecil hanya jika substitusi atau isolasi dibutuhkan. Integration mengimplementasikan trait itu dan `app` merangkainya. Jangan buat crate `contracts` global atau trait hanya demi mengikuti layout. Awasi dependency cycle.
+The domain that owns a need defines a small trait only when substitution or isolation is required. The integration implements that trait and `app` wires them together. Do not create a global `contracts` crate, or traits only to follow the layout. Watch for dependency cycles.
 
 ### Shared crates
 
-Buat shared crate hanya ketika ada consumer nyata, dan pisahkan berdasarkan kebutuhan dependency. Contoh: `shared-core` untuk primitif ringan lintas domain, `shared-db` untuk pool dan setup SQLx, `shared-config` atau `shared-auth` jika benar-benar dipakai lintas domain. `shared-core` MUST NOT menarik database, HTTP client, atau SDK vendor. Simpan capability dengan satu pemilik di domain tersebut; penggunaan ulang tidak memindahkan ownership aturan bisnis.
+Create a shared crate only when there is a real consumer, and split shared crates by dependency needs. For example: `shared-core` for lightweight cross-domain primitives, `shared-db` for the pool and SQLx setup, and `shared-config` or `shared-auth` if they are truly used across domains. `shared-core` MUST NOT pull in a database, HTTP client, or vendor SDK. Keep a capability with a single owner in that domain; reuse does not move ownership of business rules.
 
-### Sub-domain siap diekstrak
+### Extraction-ready sub-domains
 
-Mulai dengan submodul, bukan `Cargo.toml` baru, misalnya `crates/domains/billing/src/invoice/` dan `crates/domains/billing/src/payment/`. Jaga detail internal tetap private atau `pub(super)`; modul saudara memakai operasi publik seperti `payment::create_payment`, bukan `payment::repo::insert_payment`. Satu atau dua tingkat biasanya cukup, tetapi ikuti konsep domain.
+Start with submodules, not a new `Cargo.toml`, for example `crates/domains/billing/src/invoice/` and `crates/domains/billing/src/payment/`. Keep internal details private or `pub(super)`; sibling modules use public operations such as `payment::create_payment`, not `payment::repo::insert_payment`. One or two levels are usually enough, but follow the domain's concepts.
 
-Ekstrak saat API cukup stabil dan boundary crate memberi manfaat konkret: consumer lintas domain, isolasi dependency berat, ownership independen, atau build graph yang lebih baik. Jangan ekstrak hanya karena folder bertambah besar.
+Extract when the API is stable enough and a crate boundary brings a concrete benefit: cross-domain consumers, isolation of heavy dependencies, independent ownership, or a better build graph. Do not extract only because a folder grows large.
