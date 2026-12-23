@@ -1,18 +1,18 @@
 # TypeScript coding reference
 
-Use this reference for frontend TypeScript. Follow the project, framework, and architecture references for responsibilities and boundaries.
+Use this reference for frontend TypeScript code. Follow the project guidance in `SKILL.md` and the selected framework and architecture references for responsibilities and boundaries.
 
 ## Naming
 
 | Item | Convention | Example |
 | --- | --- | --- |
-| JSX component file | `PascalCase.tsx`, except page entries | `NoteToolbar.tsx` |
-| Non-component source file | `kebab-case.ts` | `draft-guard.ts` |
-| Custom hook file (when using hooks) | `use-*.ts` in `kebab-case` | `use-book-filter.ts` |
-| Test file | `<name>.test.ts(x)`, matching the subject | `NoteToolbar.test.tsx`, `use-book-filter.test.ts` |
-| Class, type, interface | `PascalCase` | `DraftGuard`, `NoteDraft` |
-| Component props type | `<Component>Props` | `NoteToolbarProps` |
-| Function, variable | `camelCase` | `loadDraft`, `draftCount` |
+| JSX component file | `PascalCase.tsx`, except page entries | `ProjectHeader.tsx` |
+| Non-component source file | `kebab-case.ts` | `format-date.ts` |
+| Custom hook file (when using hooks) | `use-*.ts` in `kebab-case` | `use-search-filter.ts` |
+| Test file | `<name>.test.ts(x)`, matching the subject | `ProjectHeader.test.tsx`, `use-search-filter.test.ts` |
+| Class, type, interface | `PascalCase` | `DateFormatter`, `ProjectSummary` |
+| Component props type | `<Component>Props` | `ProjectHeaderProps` |
+| Function, variable | `camelCase` | `loadProject`, `projectCount` |
 | Immutable module-level constant | `UPPER_SNAKE_CASE` | `MAX_RETRY_COUNT` |
 
 Use `UPPER_SNAKE_CASE` for fixed runtime values such as limits, keys, regexes, and fixed config, not values derived during render. Non-component source files use `.ts` even if they import JSX framework types. Use `.test.tsx` for tests that render JSX.

@@ -52,8 +52,8 @@ When the project generates a REST SDK from OpenAPI:
 ### TanStack Query
 
 - Use `useQuery` for reads and `useMutation` for writes. Do not mirror server state into `useState` or synchronize it with `useEffect`.
-- Define query keys in per-feature factories such as `noteKeys`, not raw arrays in components. After mutation, invalidate affected keys with `queryClient.invalidateQueries` or update cache with `setQueryData`; do not call `window.location.reload()` to refresh data.
-- Pass the query's `signal` (`AbortSignal`) to the API function for cancellation. Set `retry: false` for lookups where retries do not help, such as version, diff, or block detail. Keep defaults in the app's query provider; only override them with a reason.
+- Define query keys in per-feature factories such as `projectKeys`, not raw arrays in components. After mutation, invalidate affected keys with `queryClient.invalidateQueries` or update cache with `setQueryData`; do not call `window.location.reload()` to refresh data.
+- Pass the query's `signal` (`AbortSignal`) to the API function for cancellation. Set `retry: false` for lookups where retries do not help, such as existence checks or requests whose failure is expected. Keep defaults in the app's query provider; only override them with a reason.
 - Debounce or gate rapid requests such as search instead of fetching on every keystroke.
 
 ## React testing
@@ -61,12 +61,3 @@ When the project generates a REST SDK from OpenAPI:
 - When using Vitest with jsdom, keep configuration in the project's Vite or Vitest config and use the shared setup file. With Testing Library, prefer `userEvent` over `fireEvent` and use `@testing-library/jest-dom` matchers where configured. If using `axe-core`, run it against key surfaces when adding or changing interactive UI.
 - In Vitest, mock at the boundary: stub `fetch` with `vi.stubGlobal('fetch', ...)` or mock the feature API module with `vi.mock`. In `afterEach`, call `vi.unstubAllGlobals()` and `vi.restoreAllMocks()` and reset module mock state changed by the test.
 - Use the shared `render` helper rather than duplicating router, query client, and auth wrappers in tests that need those providers.
-
-## Read Room only
-
-- The frontend package is `web/`, separate from the Rust/Axum backend. Use TanStack Router with one `index.tsx` entry per page or dynamic segment; do not add routes with `react-router-dom`.
-- Always compose Tailwind classes with `cn()` from `@/lib/helper/cn` (`clsx` + `tailwind-merge`); do not add a second helper or `classnames`. Import global non-Tailwind CSS from `web/src/lib/styles/` once.
-- Read Room uses Vitest with jsdom in `web/vite.config.ts` and `web/src/test/setup.ts`, plus `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`, and `axe-core`. Before hand-off run `npm run typecheck` and `npm run test -- <affected paths>` in `web/`; run the full `npm run test` before merge and `npm run build` when routes, Vite config, environment, or dependencies change.
-- The OpenAPI migration target runs `./scripts/generate-openapi.sh` from the repo root to write `docs/openapi.json`, then `npm run api:generate` in `web/` using `@hey-api/openapi-ts`. On REST contract or codegen changes, run `./scripts/check-openapi.sh` from the root and `npm run api:check` in `web/`. See `.ppm/frontend-openapi-migration/plan.objective.md`; `docs/openapi.yaml` is a migration baseline, not a second maintained contract.
-- Configure the generated client in `web/src/api/client.ts` with a same-origin base URL. Generated paths already include `/api/v1`. Preserve `credentials: 'include'` and centralized `setCsrfToken` / `getCsrfToken`. Branch on API codes such as `VERSION_CONFLICT` and `REFERENCE_IN_USE`.
-- Keep TanStack Query defaults in `web/src/app/providers.tsx`: `staleTime: 30_000` and `retry: 1`.

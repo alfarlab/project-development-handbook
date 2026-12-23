@@ -4,7 +4,7 @@ Keep each feature's UI, hooks, and tests close to the page that owns them. Do no
 
 ## Folder structure
 
-Follow the repository's existing feature layout and the selected router's entry paths. Use the layout below as a default for new projects; it is required in Read Room. Here, each page or dynamic segment owns a folder with an `index.tsx` entry. Use `kebab-case` except for the private folders below and router-specific segments. With TanStack Router, preserve the `$` prefix and parameter name, e.g. `$bookId/`.
+Follow the repository's existing feature layout and the selected router's entry paths. Use the layout below as the default for new projects. Here, each page or dynamic segment owns a folder with an `index.tsx` entry. Use `kebab-case` except for the private folders below and router-specific segments. With TanStack Router, preserve the `$` prefix and parameter name, e.g. `$projectId/`.
 
 ```text
 src/
@@ -23,7 +23,7 @@ src/
       _components/        # page-local components
       _hook/              # page-local hooks
       _test/              # page-local unit and integration tests
-      $bookId/            # example dynamic segment
+      $projectId/         # example dynamic segment
         index.tsx
         _components/
         _hook/
