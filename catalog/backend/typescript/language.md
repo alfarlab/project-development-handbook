@@ -1,6 +1,6 @@
 # TypeScript coding reference
 
-Use this reference for TypeScript in frontend and backend code. Follow the selected role and architecture references for responsibilities and boundaries.
+Use this reference for backend TypeScript code. Follow the project guidance in `SKILL.md` and the selected framework and architecture references for responsibilities and boundaries.
 
 ## Coding rules
 

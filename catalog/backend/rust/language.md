@@ -1,6 +1,6 @@
 # Rust coding reference
 
-Use this reference for Rust backend code regardless of framework. Follow the project reference for shared backend practices and the selected architecture guide for file placement, dependency boundaries, and stack-specific examples.
+Use this reference for Rust backend code regardless of framework. Follow the project guidance in `SKILL.md` for shared backend practices and the selected architecture reference for file placement, dependency boundaries, and stack-specific examples.
 
 ## Coding rules
 
