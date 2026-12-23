@@ -192,6 +192,65 @@ test('does not replace a symlinked handbook', (t) => {
   assert.equal(readFileSync(join(target, 'SKILL.md'), 'utf8'), 'External handbook\n');
 });
 
+test('lists installed handbooks in AGENTS.md and keeps existing text', (t) => {
+  const cwd = workspace(t);
+  const agents = join(cwd, 'AGENTS.md');
+  writeFileSync(agents, '# Rules\n\nKeep this.\n');
+  const backend = run(cwd, '1\n3\n2\n1\n');
+  assert.equal(backend.status, 0, backend.stderr);
+  assert.match(backend.stdout, /^Updated AGENTS\.md$/m);
+  writeFileSync(agents, `${readFileSync(agents, 'utf8')}\nAfter block.\n`);
+  const frontend = run(cwd, '2\n2\n1\n1\n');
+  assert.equal(frontend.status, 0, frontend.stderr);
+
+  const block = '<!-- pdh:start -->\n## Development handbooks\n\n' +
+    'Before planning, writing, or reviewing code, read the handbook for that code and every reference it lists:\n\n' +
+    `- \`${skillRoot}/development-handbook-backend/SKILL.md\`\n` +
+    `- \`${skillRoot}/development-handbook-frontend/SKILL.md\`\n<!-- pdh:end -->`;
+  const expected = `# Rules\n\nKeep this.\n\n${block}\n\nAfter block.\n`;
+  assert.equal(readFileSync(agents, 'utf8'), expected);
+
+  const again = run(cwd, '2\n2\n1\n1\ny\n');
+  assert.equal(again.status, 0, again.stderr);
+  assert.doesNotMatch(again.stdout, /Updated AGENTS\.md/);
+  assert.equal(readFileSync(agents, 'utf8'), expected);
+});
+
+test('creates AGENTS.md when the project has none', (t) => {
+  const cwd = workspace(t);
+  const result = run(cwd, '1\n1\n1\n1\n');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(readFileSync(join(cwd, 'AGENTS.md'), 'utf8'),
+    /^<!-- pdh:start -->\n[^]*development-handbook-backend\/SKILL\.md`\n<!-- pdh:end -->\n$/);
+});
+
+for (const [label, content] of [
+  ['an unmatched marker', 'Notes\n<!-- pdh:start -->\n'],
+  ['repeated markers', '<!-- pdh:start -->\n<!-- pdh:end -->\n<!-- pdh:start -->\n<!-- pdh:end -->\n'],
+]) {
+  test(`leaves AGENTS.md unchanged when it has ${label}`, (t) => {
+    const cwd = workspace(t);
+    writeFileSync(join(cwd, 'AGENTS.md'), content);
+    const result = run(cwd, '1\n1\n1\n1\n');
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Handbook installed, but AGENTS\.md was not updated\. .*markers/);
+    assert.ok(existsSync(join(cwd, skillRoot, 'development-handbook-backend', 'SKILL.md')));
+    assert.equal(readFileSync(join(cwd, 'AGENTS.md'), 'utf8'), content);
+    assert.deepEqual(readdirSync(cwd).sort(), ['.agents', 'AGENTS.md']);
+  });
+}
+
+test('does not write through a symlinked AGENTS.md', (t) => {
+  const cwd = workspace(t);
+  const outside = workspace(t);
+  writeFileSync(join(outside, 'AGENTS.md'), 'External\n');
+  symlinkSync(join(outside, 'AGENTS.md'), join(cwd, 'AGENTS.md'));
+  const result = run(cwd, '1\n1\n1\n1\n');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /AGENTS\.md is not a regular file/);
+  assert.equal(readFileSync(join(outside, 'AGENTS.md'), 'utf8'), 'External\n');
+});
+
 test('shows help without prompting or writing files', (t) => {
   const cwd = workspace(t);
   const result = run(cwd, '', '--help');

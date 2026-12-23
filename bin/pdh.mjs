@@ -6,6 +6,9 @@ import { createInterface } from 'node:readline';
 
 const skillRoot = ['.agents', 'skills'];
 const skillPrefix = 'development-handbook-';
+const agentsFile = 'AGENTS.md';
+const agentsStart = '<!-- pdh:start -->';
+const agentsEnd = '<!-- pdh:end -->';
 const catalog = new URL('../catalog/', import.meta.url);
 const levels = [
   { title: 'Project type', file: 'project' },
@@ -140,9 +143,46 @@ function install(skillName, projectGuide, selection, existing) {
   return join(target, 'SKILL.md');
 }
 
+// Keeps one marked block in AGENTS.md listing every installed handbook; text outside the markers is preserved.
+function linkAgents() {
+  const handbooks = readdirSync(join(...skillRoot), { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name.startsWith(skillPrefix))
+    .map(entry => [...skillRoot, entry.name, 'SKILL.md'].join('/'))
+    .filter(path => lstatSync(path, { throwIfNoEntry: false })?.isFile())
+    .sort();
+  const block = `${agentsStart}\n## Development handbooks\n\nBefore planning, writing, or reviewing code, read the handbook for that code and every reference it lists:\n\n${handbooks.map(path => `- \`${path}\``).join('\n')}\n${agentsEnd}`;
+
+  const entry = lstatSync(agentsFile, { throwIfNoEntry: false });
+  if (entry && !entry.isFile()) throw new Error(`${agentsFile} is not a regular file.`);
+  const current = entry ? readFileSync(agentsFile, 'utf8') : '';
+  const start = current.indexOf(agentsStart);
+  const end = current.indexOf(agentsEnd);
+  let next;
+  if (start === -1 && end === -1) {
+    next = `${current ? `${current.replace(/\n*$/, '')}\n\n` : ''}${block}\n`;
+  } else if (start !== -1 && end > start && current.indexOf(agentsStart, start + 1) === -1 &&
+    current.indexOf(agentsEnd, end + 1) === -1) {
+    next = current.slice(0, start) + block + current.slice(end + agentsEnd.length);
+  } else {
+    throw new Error(`${agentsFile} has unmatched or repeated ${agentsStart} / ${agentsEnd} markers.`);
+  }
+  if (next === current) return false;
+
+  // Write a sibling file and rename it so a failed write never truncates the existing AGENTS.md.
+  const temporary = `${agentsFile}.pdh-${process.pid}`;
+  writeFileSync(temporary, next, { flag: 'wx', mode: entry?.mode });
+  try {
+    renameSync(temporary, agentsFile);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
+  return true;
+}
+
 async function main(args) {
   if (args.length === 1 && ['-h', '--help'].includes(args[0])) {
-    console.log(`Usage: pdh\n\nChoose a project type, language, framework, and architecture, in that order.\nInstalls a handbook in ${join(...skillRoot, `${skillPrefix}<project-type>`)} under the current directory.`);
+    console.log(`Usage: pdh\n\nChoose a project type, language, framework, and architecture, in that order.\nInstalls a handbook in ${join(...skillRoot, `${skillPrefix}<project-type>`)} under the current directory\nand lists installed handbooks in a marked block in ${agentsFile}.`);
     return;
   }
   if (args.length) throw new Error('No arguments expected. Use --help for usage.');
@@ -183,6 +223,11 @@ async function main(args) {
   }
 
   console.log(`Installed ${install(skillName, projectGuide, selection, existing)}`);
+  try {
+    if (linkAgents()) console.log(`Updated ${agentsFile}`);
+  } catch (error) {
+    throw new Error(`Handbook installed, but ${agentsFile} was not updated. ${error.message}`);
+  }
 }
 
 try {
