@@ -9,7 +9,7 @@ Requires Node.js 22+, npm, Git, and HTTPS access to the private GitHub repositor
 From your project root, run:
 
 ```sh
-npm exec --yes --package='git+https://github.com/alfarlab/project-development-handbook.git#v0.0.5' -- pdh
+npm exec --yes --package='git+https://github.com/alfarlab/project-development-handbook.git#v0.0.6' -- pdh
 ```
 
 The GitHub repository must have a default branch for npm to resolve the tag.

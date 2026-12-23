@@ -1,6 +1,6 @@
 {
   "name": "@alfarlab/pdh",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "private": true,
   "description": "Install a project development handbook tailored to your stack",
   "bin": { "pdh": "bin/pdh.mjs" },
