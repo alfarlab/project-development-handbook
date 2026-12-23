@@ -142,7 +142,7 @@ function install(skillName, projectGuide, selection, existing) {
 
 async function main(args) {
   if (args.length === 1 && ['-h', '--help'].includes(args[0])) {
-    console.log(`Usage: node /path/to/project-development-handbook/bin/pdh.mjs\n\nChoose a project type, language, framework, and architecture, in that order.\nInstalls a handbook in ${join(...skillRoot, `${skillPrefix}<project-type>`)} under the current directory.`);
+    console.log(`Usage: pdh\n\nChoose a project type, language, framework, and architecture, in that order.\nInstalls a handbook in ${join(...skillRoot, `${skillPrefix}<project-type>`)} under the current directory.`);
     return;
   }
   if (args.length) throw new Error('No arguments expected. Use --help for usage.');

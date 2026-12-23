@@ -196,7 +196,7 @@ test('shows help without prompting or writing files', (t) => {
   const cwd = workspace(t);
   const result = run(cwd, '', '--help');
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^Usage: node .*project-development-handbook\/bin\/pdh\.mjs$/m);
+  assert.match(result.stdout, /^Usage: pdh$/m);
   assert.ok(result.stdout.includes(join(skillRoot, 'development-handbook-<project-type>')));
   assert.deepEqual(readdirSync(cwd), []);
 });
