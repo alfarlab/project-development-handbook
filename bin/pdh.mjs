@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline';
 
-const skillRoot = ['.agents', 'skill'];
+const skillRoot = ['.agents', 'skills'];
 const skillPrefix = 'development-handbook-';
 const catalog = new URL('../catalog/', import.meta.url);
 const levels = [

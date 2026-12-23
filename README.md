@@ -17,7 +17,7 @@ The GitHub repository must have a default branch for npm to resolve the tag.
 Choose **Project type / Language / Framework / Architecture**. The CLI installs:
 
 ```text
-.agents/skill/development-handbook-<project-type>/
+.agents/skills/development-handbook-<project-type>/
 ├── SKILL.md
 └── references/
     ├── language-standard.md

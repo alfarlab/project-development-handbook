@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const cli = fileURLToPath(new URL('../bin/pdh.mjs', import.meta.url));
-const skillRoot = '.agents/skill';
+const skillRoot = '.agents/skills';
 
 function workspace(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'pdh-'));
